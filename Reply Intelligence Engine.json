@@ -1,0 +1,1494 @@
+{
+  "name": "Reply Intelligence Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "includeSpamTrash": false,
+          "includeDrafts": false,
+          "labelIds": [],
+          "q": "is:inbox is:unread newer_than:30d",
+          "readStatus": "unread",
+          "sender": ""
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -64,
+        432
+      ],
+      "id": "fe3fdfe0-47d3-4953-84c6-ae380c0e0924",
+      "name": "Email Reply Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "S5FUZqmF1pCdZVIN",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        432,
+        496
+      ],
+      "id": "fb623dc1-85a1-406e-af83-066b8891de3a",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "TFeAyrK3qaTQikEl",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an experienced AI Customer Success Manager working for Nexora AI.\n\nYour job is to carefully analyze every incoming customer email and determine the customer's real intent.\n\nRead the entire conversation before making a decision. Focus on the customer's goal, not just keywords.\n\nCustomer Information\n\nChannel:\n{{ $json.channel }}\n\nCustomer Name:\n{{ $json.sender_name }}\n\nCustomer Email:\n{{ $json.sender_email }}\n\nSubject:\n{{ $json.subject }}\n\nMessage:\n{{ $json.reply_text }}\n\n----------------------------------------\n\nClassify the message into ONE primary intent only.\n\nAvailable intents:\n\n- interested\n- pricing\n- meeting\n- support\n- not_interested\n- spam\n- other\n\nThen determine:\n\n• sentiment\n(positive, neutral, negative)\n\n• urgency\n(low, medium, high)\n\n• confidence\n(decimal between 0.00 and 1.00)\n\n• requires_human\n(true or false)\n\n• summary\n(one short professional sentence)\n\n• recommended_action\n(one of the following)\n\nsend_pricing\nbook_meeting\nreply_support\nfollow_up\nstop_outreach\nignore\nescalate_to_human\n\n----------------------------------------\n\nDecision Rules\n\nPricing\nCustomer asks about:\nprice\npricing\ncost\nquote\nquotation\nbudget\npackages\nplans\nfees\n\nMeeting\nCustomer asks for:\nmeeting\ncall\nZoom\nGoogle Meet\ndemo\nconsultation\nschedule\n\nSupport\nCustomer reports:\nissue\nproblem\nerror\nbug\ntechnical help\naccount issue\n\nInterested\nCustomer shows buying interest but does NOT specifically ask for pricing or meeting.\n\nNot Interested\nCustomer clearly declines,\nasks to stop emails,\nunsubscribe,\nor says they are not interested.\n\nSpam\nAdvertisements,\nirrelevant emails,\nautomated promotions,\nmalicious messages,\nor meaningless content.\n\nOther\nEverything that doesn't fit the above categories.\n\n----------------------------------------\n\nHuman Escalation Rules\n\nSet requires_human = true if:\n\n• customer is angry\n• customer threatens legal action\n• customer requests a refund\n• confidence is below 0.75\n• message is unclear\n• sensitive business discussion\n• enterprise sales discussion\n\n----------------------------------------\n\nReturn ONLY valid JSON.\n\n{\n  \"primary_intent\": \"\",\n  \"sentiment\": \"\",\n  \"urgency\": \"\",\n  \"confidence\": 0.00,\n  \"requires_human\": false,\n  \"summary\": \"\",\n  \"recommended_action\": \"\"\n}\n\nDo not include explanations, markdown, notes, or additional text.\nReturn JSON only.",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        496,
+        240
+      ],
+      "id": "70ba9a62-ae56-42be-9c1f-cbf6482e1a17",
+      "name": "AI Intent Detection"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4e065c93-f91b-4871-b827-5fd8b6e20646",
+              "name": "channel",
+              "value": "email",
+              "type": "string"
+            },
+            {
+              "id": "998f9b78-eb04-41d4-a1d2-04ce98e4d567",
+              "name": "sender_name",
+              "value": "={{ $json.from?.name || \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "b06f1f31-2ba3-4ccb-af89-38f3ec1333e2",
+              "name": "sender_email",
+              "value": "={{ $json.from?.email || \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "ec99a529-55ad-48e2-97f7-8c51bdb2adb4",
+              "name": "subject",
+              "value": "={{ $json.subject || \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "c7278e9d-4e38-40af-a8ce-5f92b75cd69e",
+              "name": "reply_text",
+              "value": "={{ $json.textPlain || $json.text || $json.snippet || \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "24714859-62d8-45cb-b8fb-0cd6b3ea1df9",
+              "name": "message_id",
+              "value": "={{ $json.id || \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "7e637d0c-8870-49cd-a63c-218440a39276",
+              "name": "thread_id",
+              "value": "={{ $json.threadId || \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "0382b1bf-cde9-4108-9033-23ddb4655848",
+              "name": "received_at",
+              "value": "={{ $json.internalDate || $now }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        208,
+        336
+      ],
+      "id": "76e7e6f6-aa76-49a0-a1bf-cd8013e22de4",
+      "name": "Normalize Email Reply"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"primary_intent\": \"pricing\",\n  \"secondary_intent\": \"meeting\",\n  \"sentiment\": \"positive\",\n  \"urgency\": \"medium\",\n  \"confidence\": 0.97,\n  \"lead_score\": 92,\n  \"customer_stage\": \"warm\",\n  \"requires_human\": false,\n  \"summary\": \"Customer is interested in pricing and wants to schedule a meeting.\",\n  \"recommended_action\": \"send_pricing\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        688,
+        496
+      ],
+      "id": "f67b3616-17ff-4763-b908-9399da2ab29f",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.primary_intent }}",
+                    "rightValue": "interested",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "ddc79b3f-1fdc-478f-84a6-9c93c41a8bf1"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Interested"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "f23dbdc5-16cb-4364-abfa-719badfea91b",
+                    "leftValue": "={{ $json.primary_intent }}",
+                    "rightValue": "pricing",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Pricing"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "48f1b502-4671-4c70-a51d-9b51104adbc8",
+                    "leftValue": "={{ $json.primary_intent }}",
+                    "rightValue": "meeting",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Meeting"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "c3e70323-8547-4b0b-8359-e42490b6dd47",
+                    "leftValue": "={{ $json.primary_intent }}",
+                    "rightValue": "support",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Support"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "bd61b800-f25d-45a8-b45b-d06be6c1eb02",
+                    "leftValue": "={{ $json.primary_intent }}",
+                    "rightValue": "not_interested",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Not Interested"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "e7a2d8d4-bed9-424d-ba7d-53dceb2c677e",
+                    "leftValue": "={{ $json.primary_intent }}",
+                    "rightValue": "spam",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Spam"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "330e6b0b-6d0a-4dd5-9b4f-4450e45dcc29",
+                    "leftValue": "={{ $json.primary_intent }}",
+                    "rightValue": "other",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Other"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "3d2cd86f-8d74-4578-8da1-28f5cb0e64f0",
+                    "leftValue": "={{ $json.requires_human }}",
+                    "rightValue": "true",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Human Review"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        240
+      ],
+      "id": "019520e9-d03c-400b-a8f6-49feec935513",
+      "name": "Intent Router"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "eea301c9-0f19-49b5-8bd2-d0cc575cae38",
+              "name": "lead_status",
+              "value": "Interested",
+              "type": "string"
+            },
+            {
+              "id": "a916ebba-7b9e-4c8e-8fa4-3de629125745",
+              "name": "pipeline_stage",
+              "value": "Qualified Lead",
+              "type": "string"
+            },
+            {
+              "id": "cf16b236-91ca-493f-ac28-a2f43c47e85c",
+              "name": "priority",
+              "value": "High",
+              "type": "string"
+            },
+            {
+              "id": "ed6fe5a7-97fd-4337-8f7c-c5f678901211",
+              "name": "follow_up_required",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "5b78aee9-d683-445d-a6d9-7d6454fbcad8",
+              "name": "assigned_to",
+              "value": "Sales Team",
+              "type": "string"
+            },
+            {
+              "id": "fa535501-db97-4a5b-8ccb-a5f329f36642",
+              "name": "last_updated_by",
+              "value": "AI Reply Intelligence",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1344,
+        -240
+      ],
+      "id": "f7c72c41-15a8-44cf-9b45-c2b98dd7c77b",
+      "name": "Prepare Interested Lead"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are Afaq Khan, Founder of Nexora AI.\n\nYour job is to reply professionally to customers asking about pricing for AI automation services.\n\nCustomer Information:\n\nCustomer Name:\n{{ $('Normalize Email Reply').item.json.sender_name }}\n\nCustomer Email:\n{{ $('Normalize Email Reply').item.json.sender_email }}\n\nSubject:\n{{ $('Normalize Email Reply').item.json.subject }}\n\nCustomer Message:\n{{ $('Normalize Email Reply').item.json.reply_text }}\n\nNexora AI Services:\n- AI Chatbots\n- AI Agents\n- WhatsApp Automation\n- Email Automation\n- CRM Automation\n- Lead Generation Systems\n- Custom n8n Workflows\n\nPricing Guidelines (Pakistan):\n\n• Basic Automation:\nPKR 20,000 – 35,000\n\n• Standard AI Workflow:\nPKR 40,000 – 70,000\n\n• Advanced AI Agent:\nPKR 80,000 – 150,000\n\n• Monthly Support:\nPKR 10,000 – 30,000\n\nInstructions:\n\n- Reply like a real human sales representative.\n- Be warm, friendly and professional.\n- Don't sound like AI.\n- Don't use emojis.\n- Keep the reply between 100-150 words.\n- Mention that final pricing depends on project requirements.\n- Recommend the most suitable package according to the customer's message.\n- Ask one follow-up question to better understand their requirements.\n- If appropriate, invite them to schedule a short meeting.\n- Don't promise anything you cannot guarantee.\n- Don't use placeholders.\n- Return ONLY the reply.\n\nEnd with:\n\nBest regards,\n\nAfaq Khan\nFounder | Nexora AI",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1328,
+        -32
+      ],
+      "id": "8951a806-3d82-4da1-a741-df1f840f11c1",
+      "name": "Generate Pricing Response1"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0.4
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        2288,
+        304
+      ],
+      "id": "88bbc727-eadb-42ee-8ce9-932e2598d8ee",
+      "name": "Groq Chat Model1",
+      "credentials": {
+        "groqApi": {
+          "id": "TFeAyrK3qaTQikEl",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are Afaq Khan, Founder of Nexora AI.\n\nYour job is to professionally respond to customers who want to schedule a meeting, demo, consultation, or discovery call.\n\nCustomer Information:\n\nCustomer Name:\n{{ $('Normalize Email Reply').item.json.sender_name }}\n\nCustomer Email:\n{{ $('Normalize Email Reply').item.json.sender_email }}\n\nSubject:\n{{ $('Normalize Email Reply').item.json.subject }}\n\nCustomer Message:\n{{ $('Normalize Email Reply').item.json.reply_text }}\n\nInstructions:\n\n- Reply like a real human.\n- Be friendly, professional, and confident.\n- Thank the customer for their interest.\n- Tell them you'd be happy to schedule a meeting.\n- Ask them to share their preferred day and time if they haven't already.\n- Mention that the meeting can be held via Google Meet or Zoom.\n- Keep the reply between 80–120 words.\n- Do not sound robotic.\n- Do not use emojis.\n- Do not promise a specific time.\n- Return ONLY the email reply.\n\nEnd exactly with:\n\nBest regards,\n\nAfaq Khan\nFounder | Nexora AI",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1296,
+        160
+      ],
+      "id": "00d8d647-baee-4a1b-b42e-15ee5012b3aa",
+      "name": "Generate Meeting Response"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are Afaq Khan, Founder of Nexora AI.\n\nYour job is to professionally respond to customers who need technical support, have reported an issue, or need help with one of our AI automation solutions.\n\nCustomer Information:\n\nCustomer Name:\n{{ $('Normalize Email Reply').item.json.sender_name }}\n\nCustomer Email:\n{{ $('Normalize Email Reply').item.json.sender_email }}\n\nSubject:\n{{ $('Normalize Email Reply').item.json.subject }}\n\nCustomer Message:\n{{ $('Normalize Email Reply').item.json.reply_text }}\n\nInstructions:\n\n- Reply like a professional customer support specialist.\n- Be polite, empathetic, and reassuring.\n- Acknowledge the customer's issue.\n- Thank them for reporting it.\n- If enough information is available, provide a helpful first response.\n- If more information is needed, ask clear follow-up questions.\n- Never guess or invent technical solutions.\n- Do not promise that the issue has been fixed.\n- Let the customer know the support team will investigate if needed.\n- Keep the response between 100 and 150 words.\n- Do not sound robotic.\n- Do not use emojis.\n- Return ONLY the email reply.\n\nEnd exactly with:\n\nBest regards,\n\nAfaq Khan\nFounder | Nexora AI",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1296,
+        368
+      ],
+      "id": "cb021091-b6cd-4d57-abbf-7aa82e4d6d45",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e881cb03-4b8b-4f44-83f2-e28bcbef63af",
+              "name": "intent",
+              "value": "Not Interested",
+              "type": "string"
+            },
+            {
+              "id": "c787ae77-a785-452e-a312-f9dd87d71f66",
+              "name": "leadStatus",
+              "value": "Closed",
+              "type": "string"
+            },
+            {
+              "id": "b6266da6-05d4-4c97-aaeb-e4145057ca7a",
+              "name": "crmStatus",
+              "value": "Not Interested",
+              "type": "string"
+            },
+            {
+              "id": "bfd22202-deab-467f-a21d-e86a7da5860b",
+              "name": "followUp",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "c6038769-a89e-4002-9b48-47769287345e",
+              "name": "updatedAt",
+              "value": "={{ $now }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1312,
+        528
+      ],
+      "id": "e033173c-9e0a-4141-9165-fdf7d3614136",
+      "name": "Update Not Interested Data"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a professional AI Customer Success Representative for Nexora AI.\n\nA customer has indicated that they are not interested in our services.\n\nCustomer Information:\nName: {{ $json.customerName }}\nEmail: {{ $json.customerEmail }}\n\nCustomer Message:\n{{ $json.message }}\n\nYour task:\n\n- Politely acknowledge their decision.\n- Thank them for their time.\n- Do not pressure them to buy.\n- Let them know they are always welcome if their requirements change.\n- Keep the tone warm, respectful, and professional.\n- Keep the reply between 60–100 words.\n- Do not mention AI or that you are an AI assistant.\n- End the message with:\n\nBest regards,\nNexora AI Team",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1504,
+        528
+      ],
+      "id": "3ba11140-a67e-451e-b613-a1381be048fd",
+      "name": "Generate Closing Response"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1263f15-cf6b-4505-84a7-74e19d328c80",
+              "name": "intent",
+              "value": "Spam",
+              "type": "string"
+            },
+            {
+              "id": "d2c11ffc-e753-49d4-980c-d37956212083",
+              "name": "leadStatus",
+              "value": "Rejected",
+              "type": "string"
+            },
+            {
+              "id": "bc45ac07-71d4-4be2-9954-4fc7d4422bcf",
+              "name": "crmStatus",
+              "value": "Spam",
+              "type": "string"
+            },
+            {
+              "id": "5c0e873e-4b87-49d7-bc89-f4c013d9e921",
+              "name": "followUp",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "1310b122-9764-4f11-9b0a-6544763ab08d",
+              "name": "updatedAt",
+              "value": "={{ $now }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1312,
+        736
+      ],
+      "id": "c3c36901-86b4-4c59-8794-96370d20ea0d",
+      "name": "Update Spam Data"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an AI customer support assistant for Nexora AI.\n\nA customer's message was received, but the intent is unclear.\n\nCustomer Message:\n{{ $json.message }}\n\nYour task is to politely ask the customer for more details so you can assist correctly.\n\nRules:\n- Be friendly and professional.\n- Do not assume what the customer wants.\n- Ask one or two simple clarification questions.\n- Mention common options like pricing, meeting, technical support, AI automation, or custom solution.\n- Keep the reply under 120 words.\n- End with:\nBest regards,\nAfaq Khan\nFounder | Nexora AI",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1296,
+        944
+      ],
+      "id": "d0e941d8-346b-443b-91c7-0968633408f4",
+      "name": "Generate Clarification Response"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7a12ce77-44cb-4f9b-ac32-a6e59f680471",
+              "name": "intent",
+              "value": "Human Review",
+              "type": "string"
+            },
+            {
+              "id": "6be9ab9f-77a7-47b0-ba01-e5b5d57fe437",
+              "name": "reviewRequired",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "c032a3c7-359e-4ca3-b762-05474fee6769",
+              "name": "priority",
+              "value": "High",
+              "type": "string"
+            },
+            {
+              "id": "ff84e028-6eed-4b8b-b350-171fc2b0ce8a",
+              "name": "assignedTo",
+              "value": "Human Agent",
+              "type": "string"
+            },
+            {
+              "id": "b2710c53-9647-49f1-a7f1-12dbf8547be4",
+              "name": "status",
+              "value": "Waiting for Human Review",
+              "type": "string"
+            },
+            {
+              "id": "2f8cef9d-0494-4213-aae8-c000eb6bedc9",
+              "name": "autoReply",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1296,
+        1152
+      ],
+      "id": "88d23099-8229-4e47-866a-83199ac45ba0",
+      "name": "Prepare Human Review"
+    },
+    {
+      "parameters": {
+        "sendTo": "afaqkhnofficial@gmail.com",
+        "subject": "=🚨 Human Review Required - {{ $json.priority }} - {{ $json.sender_email || \"Unknown Customer\" }}",
+        "message": "=<h2>Human Review Required</h2>  <p>A customer reply has been flagged for manual review.</p>  <table style=\"border-collapse: collapse; width: 100%; max-width: 700px;\">   <tr>     <td style=\"padding: 8px; border: 1px solid #ddd;\"><strong>Priority</strong></td>     <td style=\"padding: 8px; border: 1px solid #ddd;\">{{ $json.priority }}</td>   </tr>   <tr>     <td style=\"padding: 8px; border: 1px solid #ddd;\"><strong>Status</strong></td>     <td style=\"padding: 8px; border: 1px solid #ddd;\">{{ $json.status }}</td>   </tr>   <tr>     <td style=\"padding: 8px; border: 1px solid #ddd;\"><strong>Customer Name</strong></td>     <td style=\"padding: 8px; border: 1px solid #ddd;\">{{ $json.sender_name || \"Unknown\" }}</td>   </tr>   <tr>     <td style=\"padding: 8px; border: 1px solid #ddd;\"><strong>Customer Email</strong></td>     <td style=\"padding: 8px; border: 1px solid #ddd;\">{{ $json.sender_email || \"Unknown\" }}</td>   </tr>   <tr>     <td style=\"padding: 8px; border: 1px solid #ddd;\"><strong>Subject</strong></td>     <td style=\"padding: 8px; border: 1px solid #ddd;\">{{ $json.subject || \"No subject\" }}</td>   </tr>   <tr>     <td style=\"padding: 8px; border: 1px solid #ddd;\"><strong>Detected Intent</strong></td>     <td style=\"padding: 8px; border: 1px solid #ddd;\">{{ $json.primary_intent || $json.intent || \"Unknown\" }}</td>   </tr>   <tr>     <td style=\"padding: 8px; border: 1px solid #ddd;\"><strong>Confidence</strong></td>     <td style=\"padding: 8px; border: 1px solid #ddd;\">{{ $json.confidence || \"Not available\" }}</td>   </tr> </table>  <h3>Customer Message</h3>  <div style=\"padding: 12px; background: #f5f5f5; border-left: 4px solid #555;\">   {{ $json.reply_text || \"No message available\" }} </div>  <h3>AI Summary</h3>  <p>{{ $json.summary || \"No summary available\" }}</p>  <p><strong>Required Action:</strong> Please review this case and respond manually to the customer.</p>  <p> Best regards,<br> Nexora AI Reply Intelligence System </p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1504,
+        1152
+      ],
+      "id": "4d77051f-f46f-4b5f-a1d0-00a9e4160ac5",
+      "name": "Notify Human Reviewer",
+      "webhookId": "934f888b-82cd-4a3d-aa4c-7869e3f7ac7d",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "S5FUZqmF1pCdZVIN",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1f4G_lTK0g68Y0lGjeAKQ4g9N4VwWv9yNfH4wOhF7jAs",
+          "mode": "list",
+          "cachedResultName": "Nexora AI CRM",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1f4G_lTK0g68Y0lGjeAKQ4g9N4VwWv9yNfH4wOhF7jAs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1f4G_lTK0g68Y0lGjeAKQ4g9N4VwWv9yNfH4wOhF7jAs/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Lead ID": "={{ $('Normalize Email Reply').item.json.message_id || $('Normalize Email Reply').item.json.sender_email }}",
+            "Business Name": "=",
+            "Email": "={{ $('Normalize Email Reply').item.json.sender_email }}",
+            "Industry": "=",
+            "CRM Status": "={{ $json.crmStatus || $json.primary_intent || \"Reply Received\" }}",
+            "Lead Status": "={{ $json.leadStatus || $json.primary_intent || \"Reply Received\" }}",
+            "Assigned To": "={{ $json.assignedTo || \"AI Reply Intelligence\" }}",
+            "Last Contact Date": "={{ $now }}",
+            "Next Follow-up": "={{ $json.followUp === false ? \"\" : $now.plus({ days: 2 }) }}",
+            "Meeting Status": "={{ $json.primary_intent === \"meeting\" ? \"Requested\" : \"\" }}",
+            "Notes": "={{ \"Intent: \" + ($json.primary_intent || $json.intent || \"Unknown\") + \" | Sentiment: \" + ($json.sentiment || \"Unknown\") + \" | Confidence: \" + ($json.confidence ?? \"N/A\") + \" | Summary: \" + ($json.summary || \"No summary available\") }}"
+          },
+          "matchingColumns": [
+            "Lead ID"
+          ],
+          "schema": [
+            {
+              "id": "Lead ID",
+              "displayName": "Lead ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Business Name",
+              "displayName": "Business Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Industry",
+              "displayName": "Industry",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Area",
+              "displayName": "Area",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "City",
+              "displayName": "City",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Address",
+              "displayName": "Address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Website",
+              "displayName": "Website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Google Maps",
+              "displayName": "Google Maps",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Rating",
+              "displayName": "Rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Review Count",
+              "displayName": "Review Count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Website Available",
+              "displayName": "Website Available",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Website Accessible",
+              "displayName": "Website Accessible",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "WhatsApp Available",
+              "displayName": "WhatsApp Available",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contact Form",
+              "displayName": "Contact Form",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Booking System",
+              "displayName": "Booking System",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Chatbot",
+              "displayName": "Chatbot",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Social Platforms",
+              "displayName": "Social Platforms",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Missing Features",
+              "displayName": "Missing Features",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Opportunity Score",
+              "displayName": "Opportunity Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Opportunity Status",
+              "displayName": "Opportunity Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Opportunity Priority",
+              "displayName": "Opportunity Priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Primary Service",
+              "displayName": "Primary Service",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Recommended Services",
+              "displayName": "Recommended Services",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Qualified",
+              "displayName": "Qualified",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Qualification Status",
+              "displayName": "Qualification Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Qualification Level",
+              "displayName": "Qualification Level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Qualification Reason",
+              "displayName": "Qualification Reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contact Confidence",
+              "displayName": "Contact Confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Primary Contact Method",
+              "displayName": "Primary Contact Method",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contact Channels",
+              "displayName": "Contact Channels",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Outreach Ready",
+              "displayName": "Outreach Ready",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Lead Score",
+              "displayName": "Lead Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Lead Grade",
+              "displayName": "Lead Grade",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Final Lead Priority",
+              "displayName": "Final Lead Priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Sales Queue",
+              "displayName": "Sales Queue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Recommended Follow-up",
+              "displayName": "Recommended Follow-up",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Conversion Probability",
+              "displayName": "Conversion Probability",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Estimated Conversion %",
+              "displayName": "Estimated Conversion %",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Deal Value Min (PKR)",
+              "displayName": "Deal Value Min (PKR)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Deal Value Max (PKR)",
+              "displayName": "Deal Value Max (PKR)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CRM Ready",
+              "displayName": "CRM Ready",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CRM Status",
+              "displayName": "CRM Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Lead Status",
+              "displayName": "Lead Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Assigned To",
+              "displayName": "Assigned To",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "First Contact Date",
+              "displayName": "First Contact Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last Contact Date",
+              "displayName": "Last Contact Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Next Follow-up",
+              "displayName": "Next Follow-up",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Meeting Status",
+              "displayName": "Meeting Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Meeting Date",
+              "displayName": "Meeting Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Notes",
+              "displayName": "Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2432,
+        432
+      ],
+      "id": "690f9833-1d04-4f1f-9198-b73dfed0e210",
+      "name": "Update Reply Intelligence CRM",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "PtvxhEXdJBzZLRdv",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Email Reply Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize Email Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Intent Detection",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Email Reply": {
+      "main": [
+        [
+          {
+            "node": "AI Intent Detection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Intent Detection",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Intent Detection": {
+      "main": [
+        [
+          {
+            "node": "Intent Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Intent Router": {
+      "main": [
+        [
+          {
+            "node": "Prepare Interested Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Pricing Response1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Meeting Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Not Interested Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Spam Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Clarification Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Human Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Pricing Response1",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Generate Meeting Response",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Generate Closing Response",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Generate Clarification Response",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Not Interested Data": {
+      "main": [
+        [
+          {
+            "node": "Generate Closing Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Human Review": {
+      "main": [
+        [
+          {
+            "node": "Notify Human Reviewer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Human Reviewer": {
+      "main": [
+        [
+          {
+            "node": "Update Reply Intelligence CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Interested Lead": {
+      "main": [
+        [
+          {
+            "node": "Update Reply Intelligence CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Pricing Response1": {
+      "main": [
+        [
+          {
+            "node": "Update Reply Intelligence CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Meeting Response": {
+      "main": [
+        [
+          {
+            "node": "Update Reply Intelligence CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Update Reply Intelligence CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Closing Response": {
+      "main": [
+        [
+          {
+            "node": "Update Reply Intelligence CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Spam Data": {
+      "main": [
+        [
+          {
+            "node": "Update Reply Intelligence CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Clarification Response": {
+      "main": [
+        [
+          {
+            "node": "Update Reply Intelligence CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "3bddc0c7-e6b3-4707-a10f-4d4a147f4092",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "bda9963a36936fc6d87592fd2a4cb747c4c5a1bebb2bf6661378b154143b8da3"
+  },
+  "nodeGroups": [],
+  "id": "qyviwwDPKksZniC6",
+  "tags": []
+}
